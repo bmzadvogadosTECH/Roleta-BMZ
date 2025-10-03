@@ -1,0 +1,199 @@
+<!DOCTYPE html><html lang="pt-BR"><head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BMZ - Roleta de Sorteio</title>
+    <link rel="stylesheet" href="css/style.css">
+    <style>
+        .export-section {
+            margin-top: 20px;
+            padding-top: 15px;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .flexgrid {
+            width: 100%;
+        }
+        
+        /* Estilo especial para botão de configuração */
+        #discordBtn:not([title*="configurado"]) {
+            background: linear-gradient(45deg, #7289da, #5865f2);
+            animation: configPulse 2s ease-in-out infinite;
+        }
+        
+        @keyframes configPulse {
+            0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(114, 137, 218, 0.4); }
+            50% { transform: scale(1.02); box-shadow: 0 0 0 10px rgba(114, 137, 218, 0); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div class="logo-area">
+                <img src="images/logo.png" class="logo-placeholder">
+                <div>
+                    <div class="company-title">BMZ</div>
+                    <div class="subtitle">🎯 Roleta de Sorteio do <span id="currentTeam">operacional</span></div>
+                </div>
+            </div>
+            <button class="btn-17" id="switchTeamBtn" onclick="switchTeam()">
+                <span class="text-container">
+                    <span class="text">Mudar time</span>
+                </span>
+            </button>
+        </div>
+        
+        <div class="controls">
+            <div class="section-title">🎪 Configure seu Sorteio</div>
+            
+            <div class="tabs">
+                <button class="tab active" onclick="switchTab('employees')">👥 Colaboradores</button>
+                <button class="tab" onclick="switchTab('prizes')">🎁 Prêmios</button>
+            </div>
+
+            <div class="tab-content active" id="employees-tab">
+                <div style="margin-bottom: 15px; text-align: center;">
+                    <div id="employeeOrderSection" style="margin-bottom: 10px;">
+                        <label style="color: #e2e8f0; font-size: 14px; margin-right: 10px;">Ordem dos Colaboradores:</label>
+                        <select id="employeeOrderSelect" onchange="changeEmployeeOrder(this.value)" style="background: #2d3748; color: #e2e8f0; border: 1px solid #4a5568; border-radius: 4px; padding: 4px 8px; margin-right: 10px;">
+                            <option value="random">🎲 Aleatório</option>
+                            <option value="alphabetic">📝 Alfabética A-Z</option>
+                            <option value="reverse">📝 Alfabética Z-A</option>
+                        </select>
+                    </div>
+                    <button class="btn btn-add" id="nextEmployeeBtn" onclick="selectNextEmployee()" style="background: linear-gradient(45deg, #9f7aea, #805ad5); border: none; margin-right: 10px;">
+                        ⏭️ Próximo Colaborador
+                    </button>
+                    <button class="btn btn-add" id="fullscreenBtn" onclick="openFullscreenManual()" style="background: linear-gradient(45deg, #4299e1, #3182ce); border: none;">
+                        🔍 Tela Cheia
+                    </button>
+                    <!-- Botão específico para modo Prêmio → Funcionário -->
+                    <button class="btn btn-add" id="startDrawBtn" onclick="startPrizeToEmployeeDraw()" style="display: none; background: linear-gradient(45deg, #48bb78, #38a169); border: none; margin-right: 10px;">
+                        🎯 Iniciar Sorteio
+                    </button>
+                </div>
+                <!-- Mensagem informativa para modo Prêmio → Funcionário -->
+                <div id="prizeToEmployeeInfo" style="display: none; text-align: center; margin-bottom: 15px; padding: 10px; background: rgba(72, 187, 120, 0.1); border: 1px solid #48bb78; border-radius: 8px; color: #48bb78; font-size: 14px;">
+                    ✅ <strong>Modo Prêmio → Funcionário ativo!</strong><br>
+                    Funcionários elegíveis selecionados automaticamente.<br>
+                    <span style="font-size: 12px; opacity: 0.8;">💡 Clique em um funcionário para desmarcar/remarcar (se não ganhou ainda)</span>
+                </div>
+                
+                <div class="employee-grid" id="employeeGrid"></div>
+            </div>
+
+            <div class="tab-content" id="prizes-tab">
+                <div class="input-group">
+                    <input type="text" id="prizeInput" placeholder="Digite um prêmio (ex: Vale-alimentação R$200)" maxlength="40">
+                    <button class="btn btn-add" onclick="addPrize()">➕ Adicionar</button>
+                    <button class="btn btn-add" onclick="importJSON()">📁 Importar JSON</button>
+                    <button class="btn btn-clear" onclick="clearPrizes()">🗑️ Limpar</button>
+                </div>
+                <input type="file" id="jsonFileInput" accept=".json" style="display: none;" onchange="handleFileImport(event)">
+                <div class="prizes-list" id="prizesList">
+                    <div class="empty-state">Nenhum prêmio adicionado</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="main-content">
+            <div class="wheel-section">
+                <!-- Indicador do prêmio atual (só aparece no modo Prêmio → Funcionário) -->
+                <div id="currentPrizeIndicator" style="display: none; text-align: center; margin-bottom: 15px; padding: 10px; background: linear-gradient(135deg, #667eea, #764ba2); border-radius: 8px; color: white; font-weight: bold;">
+                    <div style="font-size: 14px; margin-bottom: 5px;">🏆 Prêmio em Disputa:</div>
+                    <div id="currentPrizeText" style="font-size: 16px;">-</div>
+                </div>
+                
+                <div class="wheel-wrapper">
+                    <div class="wheel-pointer"></div>
+                    <canvas id="wheelCanvas" width="350" height="350"></canvas>
+                </div>
+                <button class="btn btn-spin" id="spinBtn" onclick="spinWheel()" disabled="">
+                    🎯 GIRAR ROLETA
+                </button>
+            </div>
+
+            <div class="participants-section">
+                <div class="section-header">
+                    🏆 Histórico de Prêmios
+                </div>
+                <div id="prizeHistoryList">
+                    <div class="empty-state">Nenhum prêmio foi sorteado ainda.</div>
+                </div>
+                
+                <!-- 🔧 SEÇÃO DE EXPORTAÇÃO ATUALIZADA -->
+                <div class="export-section">
+                    <button class="btn btn-add flexgrid" id="discordBtn" onclick="exportarParaDiscord()">
+                        🔧 Configurar Discord
+                    </button>
+                    <button class="btn btn-clear flexgrid" onclick="downloadReport()" style="margin-top: 10px;">
+                        📄 Baixar Relatório TXT
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="result" id="result">
+            <h2>🏆 Temos um Vencedor! 🏆</h2>
+            <img id="winnerPhoto" class="winner-photo" alt="Foto do vencedor">
+            <div class="winner-info" id="winnerName"></div>
+            <div class="winner-prize" id="winnerPrize"></div>
+        </div>
+    </div>
+
+    <!-- 🎬 TELA CHEIA DA ROLETA -->
+    <div class="fullscreen-overlay" id="fullscreenOverlay">
+        <div class="sound-controls">
+            <button class="sound-btn" id="soundToggle" onclick="toggleSound()" title="Som On/Off">🔊</button>
+            <div class="volume-control">
+                <input type="range" id="volumeSlider" min="0" max="100" value="70" oninput="adjustVolume(this.value)" title="Volume">
+                <span id="volumeDisplay">70%</span>
+            </div>
+        </div>
+        
+        <button class="close-fullscreen" onclick="closeFullscreen()" title="Fechar tela cheia">×</button>
+        
+        <div class="fullscreen-content">
+            <div class="fullscreen-title" id="fullscreenTitle">🎯 ROLETA BMZ 🎯</div>
+            
+            <!-- Indicador do prêmio atual na tela cheia -->
+            <div id="fullscreenCurrentPrize" style="display: none; text-align: center; margin-bottom: 15px; padding: 15px; background: rgba(102, 126, 234, 0.2); border: 2px solid #667eea; border-radius: 12px; color: #667eea; font-weight: bold;">
+                <div style="font-size: 18px; margin-bottom: 5px;">🏆 Prêmio em Disputa:</div>
+                <div id="fullscreenCurrentPrizeText" style="font-size: 22px; color: white;">-</div>
+            </div>
+            
+            <div id="nextEmployeeDisplay" style="text-align: center; margin-bottom: 15px; display: none;"></div>
+            
+            <div id="fullscreenControls" style="text-align: center; margin-bottom: 20px;">
+                <button id="fullscreenNextBtn" onclick="selectNextEmployee()" style="background: linear-gradient(45deg, #9f7aea, #805ad5); color: white; border: none; padding: 10px 20px; border-radius: 8px; font-weight: bold; cursor: pointer; margin-right: 15px; font-size: 14px;">
+                    ⏭️ Próximo
+                </button>
+                <button onclick="spinWheel()" id="fullscreenSpinBtn" style="background: linear-gradient(45deg, #48bb78, #38a169); color: white; border: none; padding: 10px 20px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 14px;">
+                    🎯 Girar
+                </button>
+            </div>
+            
+            <div class="fullscreen-wheel-wrapper">
+                <div class="fullscreen-pointer"></div>
+                <canvas id="fullscreenCanvas" width="500" height="500"></canvas>
+            </div>
+
+            <div class="fullscreen-result" id="fullscreenResult">
+                <button onclick="hideResult()" style="position: absolute; top: 15px; right: 15px; background: #e53e3e; color: white; border: none; width: 40px; height: 40px; border-radius: 50%; cursor: pointer; font-size: 20px; font-weight: bold; z-index: 1000;">×</button>
+                <h2>🏆 VENCEDOR! 🏆</h2>
+                <img id="fullscreenWinnerPhoto" class="fullscreen-winner-photo" alt="Foto do vencedor">
+                <div class="fullscreen-winner-name" id="fullscreenWinnerName"></div>
+                <div class="fullscreen-winner-prize" id="fullscreenWinnerPrize"></div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Créditos dos desenvolvedores -->
+    <div style="position: fixed; bottom: 5px; right: 10px; font-size: 10px; color: rgba(255,255,255,0.4); font-family: monospace;">
+        Sistema: Du e Leo do TI
+    </div>
+    
+    <script src="js/script.js"></script>
+
+
+</body></html>
